@@ -1,1 +1,44 @@
-
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POCKET AI PRO</title>
+<style>
+:root{--bg:#080d0b;--panel:#101916;--line:#20352b;--green:#28e08a;--red:#ff5d68;--muted:#91a79b;--text:#e9f5ee;--gold:#f2c66d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#10251a 0,transparent 38%),var(--bg);color:var(--text);font:14px system-ui,Arial}
+header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.brand{font-size:19px;font-weight:900;letter-spacing:1.3px}.brand span{color:var(--green)}.badge{font-size:10px;color:var(--gold);border:1px solid #66532c;padding:7px 10px;border-radius:20px}
+main{max-width:1250px;margin:auto;padding:20px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}select,button{background:#14221a;border:1px solid #294335;color:var(--text);padding:11px;border-radius:9px;font:inherit}button{cursor:pointer}.primary{background:var(--green);color:#052013;border:0;font-weight:800}
+.grid{display:grid;grid-template-columns:1.7fr 1fr;gap:15px}.card{background:linear-gradient(145deg,#101916,#0c1310);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.head h2{font-size:13px;margin:0}.muted{color:var(--muted)}#chart{width:100%;height:340px;background:#09110d;border:1px solid #1a3024;border-radius:9px;display:block}.price{font-size:22px;font-weight:800}.signalbox{text-align:center;background:#0b1510;border:1px solid var(--line);border-radius:11px;padding:18px;margin-bottom:12px}.signal{font-size:34px;font-weight:900;margin:8px}.UP{color:var(--green)}.DOWN{color:var(--red)}.WAIT{color:var(--gold)}.bar{height:8px;background:#24352c;border-radius:9px;overflow:hidden;margin:12px 0}.bar div{height:100%;background:var(--green);width:0}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{background:#0b1510;border:1px solid #1b3025;padding:11px;border-radius:9px}.metric small{display:block;color:var(--muted);margin-bottom:5px}.metric strong{font-size:16px}.notice{font-size:11px;line-height:1.5;color:var(--muted);margin-top:12px}.status{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:12px}.status.err{color:#ff9aa1;border-color:#63333a}.status.ok{color:var(--green)}.log{margin-top:15px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:10px 7px;border-bottom:1px solid #1d3026}th{color:var(--muted)}
+@media(max-width:800px){main{padding:12px}.grid{grid-template-columns:1fr}#chart{height:270px}header{padding:15px}.badge{max-width:150px;text-align:center}}
+</style></head><body>
+<header><div class="brand">POCKET <span>AI PRO</span></div><div class="badge">READ-ONLY · SIGNAL ASSISTANT</div></header>
+<main>
+<div id="status" class="status">Checking server configuration…</div>
+<div class="toolbar">
+<select id="symbol"><option value="EURUSD_otc">EUR/USD OTC</option><option value="GBPUSD_otc">GBP/USD OTC</option><option value="USDJPY_otc">USD/JPY OTC</option><option value="BTCUSD_otc">BTC/USD OTC</option><option value="AUDUSD_otc">AUD/USD OTC</option></select>
+<select id="tf"><option value="60">1 Minute</option><option value="300">5 Minutes</option></select>
+<button class="primary" id="load">Load candles & analyse</button>
+</div>
+<div class="grid">
+<section class="card"><div class="head"><h2>POCKET OPTION OTC CANDLES</h2><div class="price" id="price">—</div></div><canvas id="chart"></canvas><div class="notice" id="chartnote">Waiting for provider data.</div></section>
+<aside class="card"><div class="head"><h2>INDICATOR-BASED SIGNAL</h2><span class="muted">Experimental</span></div>
+<div class="signalbox"><div class="muted">CURRENT RESULT</div><div id="signal" class="signal WAIT">WAIT</div><div id="why" class="muted">Load market candles to calculate indicators.</div><div class="bar"><div id="fill"></div></div><div id="confidence" class="muted">Confidence: —</div></div>
+<div class="metrics"><div class="metric"><small>RSI (14)</small><strong id="rsi">—</strong></div><div class="metric"><small>MACD (12,26)</small><strong id="macd">—</strong></div><div class="metric"><small>EMA (9)</small><strong id="ema9">—</strong></div><div class="metric"><small>EMA (21)</small><strong id="ema21">—</strong></div></div>
+<p class="notice">This is a rule-based indicator summary, not a predictive AI model. Confidence is a heuristic score, not a verified win probability. OTC prices are broker-specific. Never treat a signal as a guarantee.</p></aside>
+</div>
+<section class="card log"><div class="head"><h2>SESSION SIGNAL HISTORY</h2><span class="muted">Local to this browser session</span></div><table><thead><tr><th>TIME</th><th>PAIR</th><th>TF</th><th>SIGNAL</th><th>SCORE</th></tr></thead><tbody id="history"><tr><td colspan="5" class="muted">No signals yet.</td></tr></tbody></table></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('chart'),ctx=canvas.getContext('2d');let bars=[];
+function setStatus(t,err=false){$('status').textContent=t;$('status').className='status '+(err?'err':'ok')}
+function size(){let r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;canvas.width=r.width*d;canvas.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
+function draw(){let w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);ctx.strokeStyle='#183025';for(let i=1;i<5;i++){ctx.beginPath();ctx.moveTo(0,h*i/5);ctx.lineTo(w,h*i/5);ctx.stroke()}if(!bars.length)return;
+let lo=Math.min(...bars.map(b=>+b.low)),hi=Math.max(...bars.map(b=>+b.high)),pad=(hi-lo)*.1||.0001;lo-=pad;hi+=pad;let y=v=>h-15-(v-lo)/(hi-lo)*(h-30),step=w/bars.length,bw=Math.max(2,step*.58);
+bars.forEach((b,i)=>{let o=+b.open,c=+b.close,x=(i+.5)*step;ctx.strokeStyle=c>=o?'#28e08a':'#ff5d68';ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x,y(+b.high));ctx.lineTo(x,y(+b.low));ctx.stroke();let top=y(Math.max(o,c)),bot=y(Math.min(o,c));ctx.fillRect(x-bw/2,top,bw,Math.max(1,bot-top))});
+}
+function ema(a,p){let k=2/(p+1),v=a[0];for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+function calcRSI(a){let g=0,l=0;for(let i=a.length-14;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+(g/14)/(l/14))}
+function analyse(){let a=bars.map(b=>+b.close);if(a.length<27)throw Error('At least 27 candles are needed for this indicator calculation.');let r=calcRSI(a),e9=ema(a,9),e21=ema(a,21),m=ema(a,12)-ema(a,26),score=(r>52?1:r<48?-1:0)+(e9>e21?1:-1)+(m>0?1:-1),sig=score>=2?'UP':score<=-2?'DOWN':'WAIT',conf=sig==='WAIT'?50:Math.min(78,54+Math.abs(score)*7+Math.min(8,Math.abs(r-50)*.2));
+$('signal').textContent=sig;$('signal').className='signal '+sig;$('why').textContent=sig==='WAIT'?'Indicators are mixed; no clear direction.':sig==='UP'?'Indicators currently lean bullish.':'Indicators currently lean bearish.';$('fill').style.width=conf+'%';$('confidence').textContent='Heuristic score: '+Math.round(conf)+'% (not win probability)';$('rsi').textContent=r.toFixed(1);$('macd').textContent=m.toFixed(6);$('ema9').textContent=e9.toFixed(6);$('ema21').textContent=e21.toFixed(6);
+let tr=document.createElement('tr');tr.innerHTML=`<td>${new Date().toLocaleTimeString()}</td><td>${$('symbol').selectedOptions[0].text}</td><td>${$('tf').value/60}m</td><td class="${sig}">${sig}</td><td>${Math.round(conf)}%</td>`;let tb=$('history');if(tb.children.length===1&&tb.children[0].children.length===1)tb.innerHTML='';tb.prepend(tr)}
+async function load(){setStatus('Requesting candles from OTCharts…');$('load').disabled=true;try{let u=`/api/candles?symbol=${encodeURIComponent($('symbol').value)}&tf=${$('tf').value}&limit=100`,r=await fetch(u),d=await r.json();if(!r.ok)throw Error(d.detail||'Data request failed');bars=d.candles;if(!bars.length)throw Error('Provider returned no candles.');draw();$('price').textContent=(+bars[bars.length-1].close).toPrecision(8);$('chartnote').textContent=`${bars.length} provider candles · ${d.source}${d.cached?' · cached':''}`;analyse();setStatus('Market candles loaded. Data is read-only; signals are experimental.')}catch(e){setStatus(e.message,true)}finally{$('load').disabled=false}}
+async function init(){try{let r=await fetch('/api/status'),d=await r.json();setStatus(d.configured?'Server API key is configured. Ready to request candles.':'Server is running, but OTCHARTS_API_KEY is not configured.',!d.configured)}catch(e){setStatus('Could not reach local server.',true)}}
+$('load').onclick=load;window.addEventListener('resize',size);size();init();
+</script></body></html>
